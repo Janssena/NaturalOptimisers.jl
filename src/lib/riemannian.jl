@@ -110,3 +110,7 @@ function sample(::NaturalDescent{DiagNormal,RiemannianManifold}, state, i::Int)
     σ = @. sqrt(1 / s) # diagonal of covariance matrix
     return σ .* state.epsilon[i] + m
 end
+
+# the factor F of the scale of q (Σ = F Fᵀ, as in `sample`) for the clipping of the gradients (`clip_gradient`)
+posterior_scale(::NaturalDescent{FullNormal,RiemannianManifold}, state) = inv(cholesky(state.q[2]).L')
+posterior_scale(::NaturalDescent{DiagNormal,RiemannianManifold}, state) = sqrt.(1 ./ state.q[2])

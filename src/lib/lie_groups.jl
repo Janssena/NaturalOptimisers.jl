@@ -105,3 +105,7 @@ function sample(::NaturalDescent{DiagNormal,LieGroupManifold}, state, i::Int)
     m, σ = state.q
     return σ .* state.epsilon[i] + m
 end
+
+# the factor F of the scale of q (Σ = F Fᵀ, as in `sample`) for the clipping of the gradients (`clip_gradient`)
+posterior_scale(::NaturalDescent{FullNormal,LieGroupManifold}, state) = state.q[2]
+posterior_scale(::NaturalDescent{DiagNormal,LieGroupManifold}, state) = state.q[2]

@@ -107,3 +107,7 @@ function sample(::NaturalDescent{DiagNormal,EuclidianManifold}, state, i::Int)
     m, ϕ = state.q
     return softplus.(ϕ) .* state.epsilon[i] + m
 end
+
+# the factor F of the scale of q (Σ = F Fᵀ, as in `sample`) for the clipping of the gradients (`clip_gradient`)
+posterior_scale(::NaturalDescent{FullNormal,EuclidianManifold}, state) = state.q[2]
+posterior_scale(::NaturalDescent{DiagNormal,EuclidianManifold}, state) = softplus.(state.q[2])

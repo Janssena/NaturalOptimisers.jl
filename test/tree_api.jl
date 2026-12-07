@@ -11,7 +11,7 @@ using LogExpFunctions
 # `gradfn(sample) -> gradient_tree`. Returns the final optimiser-state tree.
 function train_tree(rng, model, tree, gradfn; nsteps, nsamp)
     for _ in 1:nsteps
-        s = sample(rng, model, tree; num_samples=nsamp)
+        s, tree = sample(rng, model, tree; num_samples=nsamp)
         g = map(gradfn, s)
         tree, _ = Optimisers.update(tree, model, g)
     end
@@ -73,7 +73,7 @@ end
                 rng = MersenneTwister(11)
                 tree = Optimisers.setup(rule, model)
                 for _ in 1:20000
-                    s = sample(rng, model, tree)
+                    s, tree = sample(rng, model, tree)
                     tree, _ = Optimisers.update(tree, model, gradfn(s))
                 end
                 @test tree.w.state.q[1] ≈ true_mean rtol = 1e-1
@@ -117,7 +117,7 @@ end
             b=Optimisers.setup(Optimisers.Adam(0.1), model.b)
         )
 
-        s = sample(MersenneTwister(7), model, tree; num_samples=4)
+        s, tree = sample(MersenneTwister(7), model, tree; num_samples=4)
         @test size(s[1].W) == (4, 3) && length(s[1].h) == 5
         @test s[1].b == model.b                       # Adam leaf: point estimate
 
