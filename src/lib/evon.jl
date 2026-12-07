@@ -25,7 +25,9 @@ are not yet supported.
 """
 
 """
-    EVON(eta, beta=(0.9, 0.999, 0.95); delta=1, zeta=1, init_scale=1, clip=Inf, precond_freq=10)
+    EVON(eta, beta=(0.9, 0.999, 0.95); delta=1, zeta=1, init_scale=1, init_mean=false, precond_freq=10,
+         hess_clip=Inf, hess_clip_ratio=Inf, clip_eps=1e-8, update_clip=Inf, spectral=false,
+         squared_grad=false, qr_eig=false, bias_correction=false)
 
 Construct the EVON optimisation rule.
 

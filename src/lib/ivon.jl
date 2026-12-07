@@ -25,7 +25,7 @@ does not. IVON operates element-wise and so supports parameters of any shape.
 """
 
 """
-    IVON(eta, beta=(0.9, 0.99995); delta=1, lambda=1, init_scale=0.01, clip=Inf, rescale=false)
+    IVON(eta, beta=(0.9, 0.99995); delta=1, lambda=1, init_scale=0.01, init_mean=false, clip=Inf, rescale=false)
 
 Construct the IVON optimisation rule.
 
@@ -42,7 +42,7 @@ Construct the IVON optimisation rule.
 - `clip`: element-wise clip bound `ξ` on the preconditioned update (line 7);
   defaults to `Inf` (disabled).
 - `rescale`: if `true`, rescale the learning rate by `(h₀ + δ)` so the first
-  steps take a step-size close to `αₜ` (Alg. 1, optional). Omitted when clipping.
+  steps take a step-size close to `αₜ` (Alg. 1, optional).
 - `init_mean`: if `true`, warm-start the variational mean `m` at the parameter's current
   value (Alg. 1 initialises `m ← NN-weights`, e.g. for fine-tuning a checkpoint); otherwise
   `m = 0` to match the rest of this package's convention.

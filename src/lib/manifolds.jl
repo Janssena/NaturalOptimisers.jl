@@ -57,7 +57,8 @@ parameter `x`, in the parameterisation dictated by the rule's manifold
 its family (`DiagNormal` vs `FullNormal`). Returns a tuple of the zero mean and
 an isotropic scale set from `scale` (the initial standard deviation): the
 covariance is `scale²·I`, stored as a precision `1/scale²`, a Cholesky factor
-`scale·I`, or a diagonal `scale`, as appropriate.
+`scale·I`, a diagonal `scale`, or `ϕ = softplus⁻¹(scale)` (diagonal
+`EuclidianManifold`), as appropriate.
 
 When `x` is already a `Distribution`, returns `nothing` — the `q` carried in the
 model object is used directly.
