@@ -89,3 +89,52 @@ diag_var(::EuclidianManifold, q) = softplus.(q[2]) .^ 2
         end
     end
 end
+
+@testset "NaturalDescent relative clipping of the gradient samples (all manifolds)" begin
+    @test_throws ArgumentError NaturalDescent(0.01; clip = -1)
+    manifolds = (LieGroupManifold(), RiemannianManifold(), EuclidianManifold())
+    for man in manifolds, meanfield in (false, true)
+        @testset "$(nameof(typeof(man))) $(meanfield ? "DiagNormal" : "FullNormal")" begin
+            d = meanfield ? 4 : 3
+            rng = MersenneTwister(meanfield ? 202 : 101)
+            if meanfield
+                a = [3.0, 1.0, 0.5, 2.0]; b = randn(rng, d); A = Diagonal(a)
+            else
+                Q = qr(randn(rng, d, d)).Q |> Matrix; A = Symmetric(Q * Diagonal([3.0, 1.5, 0.6]) * Q'); b = randn(rng, d)
+            end
+            gradient(z) = A * z + b
+            mkrule(; clip = Inf) = NaturalDescent(0.01; tau = 1.0, scale = 1.0, meanfield, manifold = man, clip)
+
+            # off by default: the running statistics stay untouched
+            off = run_nd!(MersenneTwister(7), mkrule(), Optimisers.init(mkrule(), zeros(d)); gradient, nsteps = 10, nsamp = 8)
+            @test off.momentum[4] == (0.0, 0.0)
+            rule = mkrule(clip = 10.0)
+            st = Optimisers.init(rule, zeros(d))
+
+            # a well behaved Gaussian target is recovered with clipping too (same problem and tolerances as the test above)
+            st = run_nd!(MersenneTwister(7), rule, st; gradient, nsteps = 8000, nsamp = 64)
+            @test st.q[1] ≈ -(A \ b) rtol = 3e-2
+            meanfield ? (@test diag_var(man, st.q) ≈ 1 ./ diag(A) rtol = 5e-2) : (@test full_cov(man, st.q) ≈ inv(A) rtol = 5e-2)
+
+            # one improbable gradient (50 times the usual size): q changes far less with clipping (an unclipped step may even break the update: counted as an infinite change)
+            function change(rule)
+                try
+                    st = run_nd!(MersenneTwister(3), rule, Optimisers.init(rule, zeros(d)); gradient, nsteps = 1000, nsamp = 8)
+                    logscale(st) = meanfield ? sum(log.(sqrt.(diag_var(man, st.q)))) : 0.5 * logdet(full_cov(man, st.q))
+                    l0 = logscale(st); empty!(st.epsilon); push!(st.epsilon, ones(d))
+                    st, _ = Optimisers.apply!(rule, st, st.q[1], [50 .* gradient(NaturalOptimisers.sample(rule, st, 1))])
+                    for _ in 1:100
+                        st = run_nd!(MersenneTwister(4), rule, st; gradient, nsteps = 1, nsamp = 8)
+                    end
+                    return abs(logscale(st) - l0) / d
+                catch
+                    return Inf
+                end
+            end
+            free = change(mkrule()); clipped = change(mkrule(clip = 5.0))
+            @test isfinite(clipped)
+            @test clipped < free / 2
+            println("   spike: mean change of log scale without clipping $(round(free; digits = 3)), with clip = 5: $(round(clipped; digits = 3))")
+        end
+    end
+end
