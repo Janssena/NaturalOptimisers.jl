@@ -39,6 +39,13 @@ recovers MAP/gradient-descent optimisation.
   covariance is initialised isotropically to `scale²·I`.
 - `meanfield`: `true` → diagonal `DiagNormal`, `false` → full `FullNormal`.
 - `manifold`: geometry used to parameterise/retract the scale (see above).
+- `clip`: relative clipping factor `γ` of the gradient samples (`Inf`, the default: off), for every manifold. The sample gradient `∇ℓ` is rescaled by one
+  positive scalar so that, in units of the posterior's own width, its two statistics `‖Fᵀ E[∇ℓ εᵀ]‖` (scale) and `‖Fᵀ E[∇ℓ]‖` (mean), with `F` the scale factor
+  of `q` (`Σ = F Fᵀ`, the one used by [`sample`](@ref)), are at most `γ` times the running root-mean-square of their own past values (EMA with decay `β₂`,
+  updated with the clipped values; the first step is not clipped). Every natural gradient here is linear in `∇ℓ` plus a deterministic entropy term, so this clips
+  the data part of the scale and mean steps of each manifold by the same factor, keeps their direction, and leaves the entropy term alone. It bounds the
+  effect of a single improbable sample on `q` (for the Riemannian manifold it also bounds the quadratic geodesic correction), at the price of a slightly wider `q`
+  when the gradient noise is heavy tailed (cf. the adaptive Hessian clip of [`IVON`](@ref)/[`EVON`](@ref), `γ = 10`). Needs a state set up with `clip` finite.
 
 # References
 - Khan & Rue (2023), *The Bayesian Learning Rule*, JMLR.
@@ -52,14 +59,16 @@ struct NaturalDescent{Q<:Distribution,M<:AbstractManifold,T} <: AbstractNaturalR
     tau::T # Temperature parameter (1 = pure Bayesian Inference)
     init_scale::T
     manifold::M
+    clip::T # relative clipping factor of the tangent vectors (Inf: off)
 end
 
-function NaturalDescent(eta, beta=(0.9, 0.99); tau=1, scale=1, meanfield::Bool=true, manifold::AbstractManifold=LieGroupManifold())
+function NaturalDescent(eta, beta=(0.9, 0.99); tau=1, scale=1, meanfield::Bool=true, manifold::AbstractManifold=LieGroupManifold(), clip=Inf)
     (tau < 0 || tau > 1) && throw(ErrorException("`tau` must be between 0 (standard optimisation) and 1 (pure Bayesian Inference)."))
+    clip > 0 || throw(ArgumentError("`clip` must be positive (or `Inf` for no clipping)."))
 
     Q = meanfield ? DiagNormal : FullNormal
     T = eltype(eta)
-    return NaturalDescent{Q,typeof(manifold),T}(eta, T.(beta), T(tau), T(scale), manifold)
+    return NaturalDescent{Q,typeof(manifold),T}(eta, T.(beta), T(tau), T(scale), manifold, T(clip))
 end
 
 Optimisers.init(o::NaturalDescent{Q}, x::AbstractVector{T}) where {Q,T} = (
@@ -67,7 +76,7 @@ Optimisers.init(o::NaturalDescent{Q}, x::AbstractVector{T}) where {Q,T} = (
     # Momentum (mt, vt) starts at zero, matching the structure/type of `q`. Note we
     # zero out the `q` template rather than calling `initq(...; scale=0)`: the latter
     # would give 1/scale = Inf for the precision parameterisation (RiemannianManifold).
-    momentum=(map(zero, initq(o, x; scale=T(o.init_scale)))..., o.beta), # mt, vt, βt
+    momentum=(map(zero, initq(o, x; scale=T(o.init_scale)))..., o.beta, (zero(T), zero(T))), # mt, vt, βt, running mean squares of the standardised gradient norms (scale, mean), used by `clip`
     epsilon=[zero(x)] # Should be a vector of samples
 )
 
@@ -76,8 +85,8 @@ Optimisers.apply!(o::NaturalDescent, state, x::AbstractArray{T}, dx::AbstractArr
 
 function Optimisers.apply!(o::NaturalDescent, state, ::AbstractArray{T}, dx::AbstractVector{<:AbstractArray{T}}) where T<:Real
     β = T.(o.beta)
-    dmt, dvt, βt = state.momentum
-
+    dmt, dvt, βt, stats = state.momentum
+    isfinite(o.clip) && ((dx, stats) = clip_gradient(o, state, stats, dx))
     ∇̃m, ∇̃v = natgrad(o, state, dx)
 
     # Momentum uses undamped velocities. We rebuild (rather than mutate in place) and re-wrap
@@ -96,12 +105,32 @@ function Optimisers.apply!(o::NaturalDescent, state, ::AbstractArray{T}, dx::Abs
 
     state′ = (
         q=update(o, state.q..., mt_hat, vt_hat),
-        momentum=(dmt, dvt, βt .* β),
+        momentum=(dmt, dvt, βt .* β, stats),
         epsilon=state.epsilon
     )
 
     return state′, nothing
 end
+
+"""
+    clip_gradient(o, state, stats, dx) -> (dx′, stats′)
+
+Relative clipping of the sample gradients (the `clip` of [`NaturalDescent`](@ref)). `stats = (rD, rV)` are the running means of the squared norms of the standardised
+statistics `D = Fᵀ E[∇ℓ εᵀ]` (scale) and `V = Fᵀ E[∇ℓ]` (mean), `F = posterior_scale(o, state)`. All gradients are multiplied by `s = min(1, γ√rD/‖D‖, γ√rV/‖V‖)`
+(`s = 1` while a running mean is still 0), the running means are updated with the clipped norms.
+"""
+function clip_gradient(o::NaturalDescent, state, stats, dx)
+    T = eltype(first(dx))
+    γ, β = T(o.clip), T(o.beta[2])
+    nD, nV = standardised_norms(posterior_scale(o, state), dx, state.epsilon)
+    rD, rV = stats
+    s = min(iszero(rD) ? one(T) : γ * sqrt(rD) / max(nD, eps(T)), iszero(rV) ? one(T) : γ * sqrt(rV) / max(nV, eps(T)), one(T))
+    rD′ = iszero(rD) ? (s * nD)^2 : β * rD + (1 - β) * (s * nD)^2
+    rV′ = iszero(rV) ? (s * nV)^2 : β * rV + (1 - β) * (s * nV)^2
+    return (isone(s) ? dx : [s .* g for g in dx]), (rD′, rV′)
+end
+standardised_norms(F::AbstractMatrix, dx, ε) = (norm(F' * mean(dx .* transpose.(ε))), norm(F' * mean(dx)))
+standardised_norms(σ::AbstractVector, dx, ε) = (norm(σ .* mean(map(.*, dx, ε))), norm(σ .* mean(dx)))
 
 # Re-wrap a freshly computed momentum array into the structural type of the previous momentum
 # `template`, so the momentum keeps a stable type across steps (see `apply!`). A `FullNormal`
