@@ -235,13 +235,13 @@ end
             b=Optimisers.setup(Optimisers.Adam(0.1), model.b)
         )
 
-        s = sample(rng, model, tree)
+        s, tree = sample(rng, model, tree)
         @test size(s.W) == (4, 3)
         @test s.b == model.b                     # 1D Adam leaf: point estimate, unchanged
         @test s.W != model.W                     # 2D EVON leaf: a perturbed sample
 
         # Drawing multiple samples perturbs only the EVON leaf.
-        ss = sample(rng, model, tree; num_samples=3)
+        ss, tree = sample(rng, model, tree; num_samples=3)
         @test length(ss) == 3
         @test all(si -> si.b == model.b, ss)
     end
@@ -256,7 +256,7 @@ end
             b=Optimisers.setup(Optimisers.Adam(0.1), model.b)
         )
 
-        ss = sample(rng, model, tree; num_samples=2)
+        ss, tree = sample(rng, model, tree; num_samples=2)
         grads = [(W=s.W, b=s.b) for s in ss]      # vector of per-sample gradient trees
         tree2, model2 = Optimisers.update(tree, model, grads)
 
@@ -284,7 +284,7 @@ end
 
         # sample: SOAP-Bubble draws for the EVON leaves (original shapes), point
         # estimates for the fallback leaves.
-        s1 = sample(rng, model, tree)
+        s1, tree = sample(rng, model, tree)
         @test size(s1.W) == (4, 3) && size(s1.K) == (2, 3, 4)
         @test s1.b == model.b && s1.s == model.s
 

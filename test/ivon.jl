@@ -29,7 +29,7 @@ posterior_var(rule, state) = @. 1 / (rule.lambda * (state.q[2] + rule.delta))
 # separable diagonal-quadratic potentials ∇ = a ⊙ θ + b per leaf. Returns the final tree.
 function train_ivon_tree(rng, model, tree, aW, bW, ab, bb; nsteps, nsamp)
     for _ in 1:nsteps
-        samples = sample(rng, model, tree; num_samples=nsamp)         # vector of nsamp models
+        samples, tree = sample(rng, model, tree; num_samples=nsamp)         # vector of nsamp models
         grads = map(s -> (W=aW .* s.W .+ bW, b=ab .* s.b .+ bb), samples)
         tree, _ = Optimisers.update(tree, model, grads)               # pass the vector of grad-trees
     end
