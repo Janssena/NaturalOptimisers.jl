@@ -1,13 +1,14 @@
 import Optimisers: @..
 
 """
-    NaturalDescent(η, β = (0.9, 0.99); tau = 1, scale = 1, meanfield = true, manifold = LieGroupManifold())
+    NaturalDescent(η, β = (0.9, 0.99); tau = 1, scale = 1, meanfield = true, manifold = LieGroupManifold(), clip = Inf)
 
 Natural-gradient descent on a Gaussian variational posterior `q` over the model
 weights — the Bayesian Learning Rule (BLR) of Khan & Rue (2023). Instead of a
 point estimate, it learns a mean and a scale/covariance by descending the
-variational objective `L(q) = τ⁻¹·Eq[ℓ(θ)] + KL(q ‖ p)` along the natural
-gradient, using Adam-like momentum computed in the tangent space.
+variational objective `L(q) = Eq[ℓ(θ)] - τ·H(q)` (`ℓ` the negative log joint,
+`H` the entropy) along the natural gradient, using Adam-like momentum computed in
+the tangent space. Parameters must be vectors.
 
 The scale parameter is kept valid (positive-definite covariance) by choosing a
 `manifold`, each of which parameterises and retracts the scale differently:
@@ -45,7 +46,7 @@ recovers MAP/gradient-descent optimisation.
   updated with the clipped values; the first step is not clipped). Every natural gradient here is linear in `∇ℓ` plus a deterministic entropy term, so this clips
   the data part of the scale and mean steps of each manifold by the same factor, keeps their direction, and leaves the entropy term alone. It bounds the
   effect of a single improbable sample on `q` (for the Riemannian manifold it also bounds the quadratic geodesic correction), at the price of a slightly wider `q`
-  when the gradient noise is heavy tailed (cf. the adaptive Hessian clip of [`IVON`](@ref)/[`EVON`](@ref), `γ = 10`). Needs a state set up with `clip` finite.
+  when the gradient noise is heavy tailed (cf. the adaptive Hessian clip `hess_clip_ratio` of [`EVON`](@ref)). Needs a state set up with `clip` finite.
 
 # References
 - Khan & Rue (2023), *The Bayesian Learning Rule*, JMLR.
@@ -188,19 +189,21 @@ end
     sample(rng, ps, tree; num_samples = 1)
 
 Materialise concrete weights by drawing them from the variational posterior held
-in the optimiser `tree`, returning a copy of the model `ps` with every
-variational leaf replaced by a sample `θ ~ q` and every ordinary leaf (e.g. an
-`Adam`/`AdamW` leaf in a mixed tree) left at its point estimate.
+in the optimiser `tree`. Returns `(weights, tree′)`: `weights` is a copy of the
+model `ps` with every variational leaf replaced by a sample `θ ~ q` and every
+ordinary leaf (e.g. an `Adam`/`AdamW` leaf in a mixed tree) left at its point
+estimate, and `tree′` is a copy of `tree` holding the noise used for the draw.
+Pass `tree′` to `Optimisers.update`. The input `tree` is not modified.
 
 This is the sampling step of the training loop: draw weights, evaluate the loss
 gradient at them with any AD framework, then `Optimisers.update`. Fresh
 reparameterisation noise is drawn first (via [`update_epsilon!`](@ref)) and
 reused by the matching `apply!`.
 
-With `num_samples > 1` a vector of `num_samples` weight trees is returned (for
+With `num_samples > 1`, `weights` is a vector of `num_samples` weight trees (for
 Monte-Carlo variance reduction); pair it with a vector of per-sample gradient
 trees and pass that to the multi-sample `Optimisers.update` method below. With
-`num_samples == 1` a single tree is returned.
+`num_samples == 1` it is a single tree.
 
 See also the per-leaf primitive `sample(rule, state, i)`.
 """

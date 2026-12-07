@@ -129,6 +129,16 @@ end
         @test model2.b != model.b                     # Adam updated the 1D leaf
     end
 
+    @testset "sample returns the noise in a new tree" begin
+        model = (w=zeros(3),)
+        tree = Optimisers.setup(IVON(0.1), model)
+
+        s, tree2 = sample(MersenneTwister(7), model, tree)
+        @test s.w == NaturalOptimisers.sample(tree2.w.rule, tree2.w.state, 1)
+        @test all(iszero, only(tree.w.state.epsilon))   # the caller's tree is not mutated
+        @test !all(iszero, only(tree2.w.state.epsilon))
+    end
+
     @testset "Bare Vector-of-arrays model is rejected at setup" begin
         # A model that is itself a `Vector` of arrays is ambiguous with the per-sample gradient
         # batch, so `setup` errors and asks the user to wrap it in a NamedTuple/Tuple.
