@@ -138,3 +138,26 @@ end
         end
     end
 end
+
+@testset "`scale` is the initial standard deviation" begin
+    for manifold in (LieGroupManifold(), RiemannianManifold(), EuclidianManifold()), meanfield in (true, false),
+        T in (Float32, Float64), scale in (0.1, 1.0, 3.0)
+
+        rule = NaturalDescent(T(0.1); scale, meanfield, manifold)
+        state = Optimisers.init(rule, zeros(T, 3))
+        # Unit vectors as noise: with a zero mean, the draws are the columns of the scale factor F, Σ = F Fᵀ.
+        empty!(state.epsilon)
+        append!(state.epsilon, [T.((1:3) .== i) for i in 1:3])
+        F = reduce(hcat, [NaturalOptimisers.sample(rule, state, i) for i in 1:3])
+
+        @test eltype(F) == T
+        @test F * F' ≈ T(scale)^2 * I
+    end
+end
+
+@testset "`initq` flattens a matrix for a full-covariance rule" begin
+    for manifold in (LieGroupManifold(), RiemannianManifold(), EuclidianManifold())
+        rule = NaturalDescent(0.1; meanfield=false, manifold)
+        @test initq(rule, zeros(2, 3); scale=0.5) == initq(rule, zeros(6); scale=0.5)
+    end
+end
