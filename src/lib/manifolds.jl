@@ -70,15 +70,18 @@ initq(o::NaturalDescent{Q,RiemannianManifold}, x; kwargs...) where Q =
 initq(o::NaturalDescent{Q,M}, x; kwargs...) where {Q,M<:Union{LieGroupManifold,EuclidianManifold}} =
     initq(Q, MeanSqrt(), x; kwargs...)
 
+# The diagonal Euclidean manifold stores ϕ with σ = softplus(ϕ), not σ itself.
+initq(::NaturalDescent{DiagNormal,EuclidianManifold}, x::AbstractArray; scale::Real) =
+    zero(x), invsoftplus(scale) .* one.(x) # m, ϕ
 
 initq(::Type{FullNormal}, params::Parameterisation, x::AbstractArray; kwargs...) =
-    initq(q, params, reshape(x, length(x)); kwargs...)
+    initq(FullNormal, params, reshape(x, length(x)); kwargs...)
 
 initq(::Type{FullNormal}, ::MeanPrec, x::AbstractVector; scale::Real) =
-    zero(x), Symmetric(collect(Diagonal(1/scale .* one.(x)))) # m, S
+    zero(x), Symmetric(collect(Diagonal(inv(abs2(scale)) .* one.(x)))) # m, S
 
 initq(::Type{DiagNormal}, ::MeanPrec, x::AbstractArray; scale::Real) =
-    zero(x), 1/scale .* one.(x) # m, s
+    zero(x), inv(abs2(scale)) .* one.(x) # m, s
 
 initq(::Type{FullNormal}, ::MeanSqrt, x::AbstractVector; scale::Real) =
     zero(x), LowerTriangular(collect(Diagonal(scale .* one.(x)))) # m, L
