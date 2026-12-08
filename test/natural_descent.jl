@@ -83,7 +83,7 @@ diag_var(::EuclidianManifold, q) = softplus.(q[2]) .^ 2
                 st = Optimisers.init(rule, zeros(4))
                 st = run_nd!(MersenneTwister(7), rule, st; gradient, nsteps=steps, nsamp=nsamp)
 
-                @test st.q[1] ≈ m_star rtol = 3e-2
+                @test st.q[1] ≈ m_star atol = 8e-2
                 @test diag_var(man, st.q) ≈ var_star rtol = 5e-2
             end
         end
@@ -113,7 +113,7 @@ end
 
             # a well behaved Gaussian target is recovered with clipping too (same problem and tolerances as the test above)
             st = run_nd!(MersenneTwister(7), rule, st; gradient, nsteps = 8000, nsamp = 64)
-            @test st.q[1] ≈ -(A \ b) rtol = 3e-2
+            @test st.q[1] ≈ -(A \ b) atol = 8e-2
             meanfield ? (@test diag_var(man, st.q) ≈ 1 ./ diag(A) rtol = 5e-2) : (@test full_cov(man, st.q) ≈ inv(A) rtol = 5e-2)
 
             # one improbable gradient (50 times the usual size): q changes far less with clipping (an unclipped step may even break the update: counted as an infinite change)

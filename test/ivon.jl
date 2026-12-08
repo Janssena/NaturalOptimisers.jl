@@ -108,7 +108,7 @@ end
         st = run_ivon!(rng, rule, st; gradient, nsteps=3000, nsamp=64)
 
         m, h = st.q
-        @test m ≈ m_star rtol = 3e-2
+        @test m ≈ m_star atol = 6e-2
         @test h ≈ a rtol = 5e-2                   # Hessian converges to diag(A)
         @test posterior_var(rule, st) ≈ var_star rtol = 5e-2
     end

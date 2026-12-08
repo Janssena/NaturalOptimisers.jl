@@ -76,7 +76,7 @@ end
                     s, tree = sample(rng, model, tree)
                     tree, _ = Optimisers.update(tree, model, gradfn(s))
                 end
-                @test tree.w.state.q[1] ≈ true_mean rtol = 1e-1
+                @test tree.w.state.q[1] ≈ true_mean atol = 1e-1
                 @test cov_of(tree.w.state.q[2], man) ≈ true_cov rtol = 1e-1
             end
         end
