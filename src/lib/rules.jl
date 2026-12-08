@@ -1,5 +1,9 @@
 import Optimisers: @..
 
+# What `Optimisers.setup` can return.
+const OptimiserTree = Union{Optimisers.Leaf,NamedTuple,Tuple,AbstractArray,AbstractDict}
+
+
 """
     NaturalDescent(η, β = (0.9, 0.99); tau = 1, scale = 1, meanfield = true, manifold = LieGroupManifold(), clip = Inf)
 
@@ -207,7 +211,7 @@ trees and pass that to the multi-sample `Optimisers.update` method below. With
 
 See also the per-leaf primitive `sample(rule, state, i)`.
 """
-function sample(rng, ps, _tree; num_samples::Int=1)
+function sample(rng::Random.AbstractRNG, ps, _tree::OptimiserTree; num_samples::Int=1)
     tree = deepcopy(_tree)
     update_epsilon!(rng, tree; num_samples)
 

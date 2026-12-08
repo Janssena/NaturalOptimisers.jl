@@ -1,4 +1,5 @@
 using NaturalOptimisers
+import StatsBase
 using Test
 using Random
 using Statistics
@@ -152,4 +153,20 @@ end
         @test Optimisers.setup(IVON(0.1), (a=zeros(3),)) isa NamedTuple
         @test Optimisers.setup(IVON(0.1), (zeros(3), zeros(2))) isa Tuple
     end
+end
+
+@testset "`sample` extends `StatsBase.sample`" begin
+    @test NaturalOptimisers.sample === StatsBase.sample
+    ambiguities = detect_ambiguities(NaturalOptimisers, StatsBase)
+    @test !any(pair -> any(m -> m.name === :sample, pair), ambiguities)
+
+    # StatsBase's own methods keep working.
+    @test length(sample(MersenneTwister(0), 1:10, 3)) == 3
+    @test sample(MersenneTwister(0), [1, 2, 3], StatsBase.Weights([0.0, 1.0, 0.0])) == 2
+
+    # A model that is a single array, which StatsBase's array methods must not capture.
+    model = zeros(2, 3)
+    opt_state = Optimisers.setup(IVON(0.1), model)
+    ps, _ = sample(MersenneTwister(0), model, opt_state)
+    @test size(ps) == size(model)
 end

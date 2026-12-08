@@ -2,6 +2,7 @@ module NaturalOptimisers
 
 import Random
 import Optimisers
+import StatsBase: sample
 
 using Functors, LinearAlgebra, Distributions, LogExpFunctions
 
