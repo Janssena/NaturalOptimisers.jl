@@ -278,6 +278,14 @@ function sample(o::EVON, state, i::Int)
     return reshape(Θ, state.shape)
 end
 
+function getq(o::EVON, state)
+    M, H = state.q
+    _, _, QL, QR = state.precond
+    V = @. 1 / (o.zeta * (H + o.delta))
+    F = kron(QR, QL) .* transpose(sqrt.(vec(V))) # Σ = F Fᵀ (Eq. 8)
+    return MvNormal(copy(vec(M)), Symmetric(F * F'))
+end
+
 """
     Optimisers.setup(evon::EVON, fallback::Optimisers.AbstractRule, model)
 

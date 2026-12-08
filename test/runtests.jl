@@ -12,4 +12,5 @@ using Statistics
     include("ivon.jl")
     include("logistic_regression.jl")
     include("tree_api.jl")
+    include("getq.jl")
 end

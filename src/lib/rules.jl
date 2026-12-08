@@ -224,6 +224,34 @@ function sample(rng, ps, _tree; num_samples::Int=1)
     return isone(num_samples) ? only(ps_new) : ps_new, tree
 end
 
+"""
+    getq(leaf)
+    getq(rule, state)
+
+Return the learned posterior `q` of one parameter as a multivariate normal, from
+its `Optimisers.Leaf` in the optimiser tree (e.g. `getq(opt_state.W)`).
+
+`q` is a distribution over `vec(θ)`, so `reshape(mean(q), size(θ))` gives the mean
+in the shape of the parameter `θ`. The type depends on the rule:
+
+- [`NaturalDescent`](@ref): a `DiagNormal` (`meanfield=true`) or a `FullNormal`.
+- [`IVON`](@ref): a `DiagNormal`.
+- [`EVON`](@ref): a `FullNormal`. Its dense covariance has `length(θ)²` entries,
+  so this is only practical for small parameters. Use [`sample`](@ref) for large ones.
+
+Only leaves with a variational rule have a posterior. `q` is a snapshot: training
+further does not change it.
+"""
+getq(leaf::Optimisers.Leaf{<:AbstractNaturalRule}) = getq(leaf.rule, leaf.state)
+
+getq(o::NaturalDescent{DiagNormal}, state) =
+    MvNormal(copy(state.q[1]), Diagonal(abs2.(posterior_scale(o, state))))
+
+function getq(o::NaturalDescent{FullNormal}, state)
+    F = Matrix(posterior_scale(o, state)) # Σ = F Fᵀ
+    return MvNormal(copy(state.q[1]), Symmetric(F * F'))
+end
+
 # We do the walk ourselves rather than delegate to `Optimisers.update`, because Optimisers'
 # higher-order method `update(tree, model, grad, higher...)` treats extra gradients as
 # higher-order terms and keeps only the first (`apply!(o, state, x, dx, dxs...) = ... dx`).

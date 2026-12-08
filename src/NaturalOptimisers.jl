@@ -40,7 +40,7 @@ include("lib/rules.jl")
 # TODO: we should probably NOT export update_epsilon!, we want users to use the sample function.
 # Using update_epsilon! incorrectly breaks the link between the ps sample and the actual epsilon 
 # in the rule.
-export NaturalDescent, update_epsilon!, sample
+export NaturalDescent, update_epsilon!, sample, getq
 
 include("lib/manifolds.jl")
 export AbstractManifold, RiemannianManifold, LieGroupManifold, EuclidianManifold, initq

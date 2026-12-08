@@ -131,3 +131,9 @@ function sample(o::IVON, state, i::Int)
     σ = @. 1 / sqrt(o.lambda * (h + o.delta))
     return @. m + σ * state.epsilon[i]
 end
+
+function getq(o::IVON, state)
+    m, h = state.q
+    v = @. 1 / (o.lambda * (h + o.delta))
+    return MvNormal(copy(vec(m)), Diagonal(vec(v)))
+end
