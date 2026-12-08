@@ -19,6 +19,12 @@ Modules = [NaturalOptimisers]
 Filter = f -> f === NaturalOptimisers.sample
 ```
 
+## Posterior
+
+```@docs
+getq
+```
+
 ## Training
 
 ```@docs

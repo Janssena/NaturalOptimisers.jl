@@ -13,7 +13,7 @@ does not change.
 
 ## Installation
 
-NaturalOptimisers.jl requires Julia 1.12 or newer.
+NaturalOptimisers.jl requires Julia 1.10 or newer.
 
 ```julia
 using Pkg
@@ -26,7 +26,7 @@ Training has four steps: `setup` the optimiser tree, `sample` weights from ``q``
 and `update`.
 
 ```@example quickstart
-using NaturalOptimisers, Optimisers, Random
+using NaturalOptimisers, Optimisers, Random, Statistics
 
 # The loss is ½‖W − Wstar‖², with its gradient written by hand.
 Wstar = [1.0 -2.0; 0.5 3.0]
@@ -48,17 +48,16 @@ model, tree = train(MersenneTwister(0), model, tree; steps=2000)
 nothing # hide
 ```
 
-The posterior mean and standard deviation are in the optimiser state. For this problem the exact answer is a mean of
+[`getq`](@ref) returns the learned posterior as a normal distribution over `vec(W)`. For this problem the exact answer is a mean of
 `Wstar / 2` (the prior pulls halfway to zero) and a standard deviation of ``1/\sqrt{20} \approx 0.22``:
 
 ```@example quickstart
-m, h = tree.W.state.q
-σ = @. 1 / sqrt(rule.lambda * (h + rule.delta))
-m
+q = getq(tree.W)
+reshape(mean(q), 2, 2)
 ```
 
 ```@example quickstart
-σ
+reshape(std(q), 2, 2)
 ```
 
 !!! warning "Pass on the tree that `sample` returns"

@@ -11,6 +11,7 @@ makedocs(;
     format = Documenter.HTML(;
         canonical = "https://janssena.github.io/NaturalOptimisers.jl",
         edit_link = "main",
+        assets = ["assets/custom.css"],
         prettyurls = get(ENV, "CI", "false") == "true",
     ),
     pages = [

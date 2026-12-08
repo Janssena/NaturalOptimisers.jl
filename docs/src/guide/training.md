@@ -115,6 +115,5 @@ nothing # hide
   With a `Float64` rule, `IVON` and `EVON` return `Float64` samples.
 - **A model cannot be a bare vector of arrays**, because its gradient would look like a batch of samples. Wrap it in a
   `NamedTuple` or `Tuple`.
-- **Name clashes.** Distributions.jl and StatsBase.jl also export `sample`. If one of them is loaded, write
-  `NaturalOptimisers.sample`. The exported [`update`](@ref) is a low-level function of this package; for training,
-  write `Optimisers.update`.
+- **`update` is not the training step.** The exported [`update`](@ref) is a low-level function of this package; for
+  training, write `Optimisers.update`.

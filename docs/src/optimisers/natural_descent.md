@@ -16,7 +16,7 @@ NaturalDescent(η, β = (0.9, 0.99); tau = 1, scale = 1, meanfield = true,
 For a quadratic loss the exact posterior is Gaussian, so the result can be checked:
 
 ```@example nd
-using NaturalOptimisers, Optimisers, Random
+using NaturalOptimisers, Optimisers, Random, Statistics
 
 A = [2.0 0.8; 0.8 1.0]
 b = [1.0, -1.0]
@@ -34,12 +34,12 @@ model = (θ = zeros(2),)
 tree = Optimisers.setup(NaturalDescent(0.01; meanfield=false), model)
 tree = train(MersenneTwister(0), model, tree; steps=3000, num_samples=32)
 
-m, L = tree.θ.state.q
-(mean = m, exact_mean = -(A \ b))
+q = getq(tree.θ)
+(mean = mean(q), exact_mean = -(A \ b))
 ```
 
 ```@example nd
-(covariance = L * L', exact_covariance = inv(A))
+(covariance = cov(q), exact_covariance = inv(A))
 ```
 
 ## Choosing a manifold

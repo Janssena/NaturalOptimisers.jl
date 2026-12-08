@@ -38,6 +38,16 @@ plus the log-prior, with a minus sign. `tau = 1` is exact Bayesian inference and
 
 ## Reading the posterior
 
+[`getq`](@ref) returns the posterior of one parameter as a multivariate normal over `vec(θ)`:
+
+```julia
+q = getq(opt_state.W)
+mean(q), cov(q)          # from Statistics
+```
+
+For `EVON` the covariance is built as a dense matrix with `length(θ)²` entries, which is only practical for small
+parameters.
+
 The variational parameters of a parameter are in `tree.<name>.state.q`, a tuple whose first entry is the mean.
 
 | Rule and setting                              | `state.q`    | Covariance                                   |
