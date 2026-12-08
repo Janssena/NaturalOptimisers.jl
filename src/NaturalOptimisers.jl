@@ -22,7 +22,7 @@ abstract type AbstractManifold end
 
 Common supertype for every rule in this package that stores a Gaussian
 variational distribution `q` inside the optimiser state and supports
-[`sample`](@ref). [`NaturalDescent`](@ref), [`IVON`](@ref), and [`EVON`](@ref)
+[`sample`](@ref) and [`getq`](@ref). [`NaturalDescent`](@ref), [`IVON`](@ref), and [`EVON`](@ref)
 subtype it, so they share the [`sample`](@ref)/[`update_epsilon!`](@ref) and
 multi-sample tree-`update` machinery defined in `rules.jl`. In a `sample` walk,
 leaves whose rule is an `AbstractNaturalRule` yield a posterior draw; all other

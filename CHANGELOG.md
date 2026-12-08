@@ -8,9 +8,13 @@
   manifold and both Gaussian families. The sample gradients are rescaled by one positive factor when their size, in
   units of the posterior's width, exceeds `clip` times its running root-mean-square. The entropy term is not clipped.
 - A documentation site, and CI workflows that run the tests and build the documentation.
+- Support for Julia 1.10 and 1.11.
+- `getq`, which returns the learned posterior of a parameter as a multivariate normal.
 
 ### Changed
 
+- `sample` now extends `StatsBase.sample`, so it can be used together with Distributions.jl and StatsBase.jl. The
+  random number generator must be an `AbstractRNG`.
 - The `NaturalDescent` state's `momentum` tuple has a fourth entry, the running statistics used by `clip`. Optimiser
   states created with 0.3.0 or earlier need to be set up again.
 
