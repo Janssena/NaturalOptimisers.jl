@@ -1,10 +1,10 @@
-# NaturalOptimisers.jl
-
 [![CPU tests](https://github.com/Janssena/NaturalOptimisers.jl/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Janssena/NaturalOptimisers.jl/actions/workflows/test.yml)
 [![Documentation (stable)](https://img.shields.io/badge/docs-stable-blue.svg)](https://janssena.github.io/NaturalOptimisers.jl/stable/)
 [![Documentation (dev)](https://img.shields.io/badge/docs-dev-blue.svg)](https://janssena.github.io/NaturalOptimisers.jl/dev/)
 [![Julia 1.10+](https://img.shields.io/badge/Julia-1.10%2B-9558B2?logo=julia&logoColor=white)](https://julialang.org)
 [![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+# NaturalOptimisers.jl
 
 <p align="center">
   <img src="assets/logo.svg" alt="NaturalOptimisers.jl logo" width="300">
@@ -24,12 +24,13 @@ Just define a likelihood (and prior for NaturalDescent methods) and watch your d
 | `IVON` | diagonal Gaussian | any shape | Shen et al. (2024) |
 | `EVON` | Kronecker-structured Gaussian per weight matrix | 2 or more dims | Minut et al. (2026) |
 
+Posterior approximations of a 2-D logistic regression ([script](scripts/logistic_regression.jl)). EVON and
+full-covariance `NaturalDescent` match the best full Gaussian. IVON's diagonal Gaussian cannot capture the correlation.
+
 <p align="center">
   <img src="scripts/figures/logistic_regression.png" width="450" alt="Posterior of a 2-D logistic regression: EVON and NaturalDescent match the exact full Gaussian, IVON cannot represent the correlation">
 </p>
 
-Posterior approximations of a 2-D logistic regression ([script](scripts/logistic_regression.jl)). EVON and
-full-covariance `NaturalDescent` match the best full Gaussian. IVON's diagonal Gaussian cannot capture the correlation.
 
 ## Installation
 
