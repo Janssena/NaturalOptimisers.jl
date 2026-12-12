@@ -253,7 +253,11 @@ getq(o::NaturalDescent{DiagNormal}, state) =
 
 function getq(o::NaturalDescent{FullNormal}, state)
     F = Matrix(posterior_scale(o, state)) # Σ = F Fᵀ
-    return MvNormal(copy(state.q[1]), Symmetric(F * F'))
+    # `F` is the Cholesky factor of Σ (up to the sign of its columns), so it is handed to the distribution instead of factorising Σ again: in the working precision, `F Fᵀ`
+    # squares the condition number and is numerically indefinite for a posterior that is narrow in some directions, although `F` itself is perfectly usable.
+    all(isfinite, F) || throw(DomainError(F, "the scale of the posterior is not finite"))
+    L = F .* transpose(ifelse.(diag(F) .< 0, -one(eltype(F)), one(eltype(F))))
+    return MvNormal(copy(state.q[1]), PDMats.PDMat(Symmetric(F * F'), Cholesky(L, 'L', 0)))
 end
 
 # We do the walk ourselves rather than delegate to `Optimisers.update`, because Optimisers'

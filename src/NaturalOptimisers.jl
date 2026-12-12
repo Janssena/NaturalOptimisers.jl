@@ -5,6 +5,7 @@ import Optimisers
 import StatsBase: sample
 
 using Functors, LinearAlgebra, Distributions, LogExpFunctions
+import PDMats
 
 """
     AbstractManifold

@@ -49,4 +49,27 @@ using LinearAlgebra
     @testset "Leaves without a posterior" begin
         @test_throws MethodError getq(Optimisers.setup(Optimisers.Adam(), zeros(2)))
     end
+
+    @testset "A posterior that is narrow in some directions" begin
+        # F Fᵀ is numerically indefinite in Float32 although F is a valid scale: `getq` must not factorise it again.
+        rule = NaturalDescent(0.1f0; manifold=LieGroupManifold(), meanfield=false)
+        opt_state = Optimisers.setup(rule, (w=zeros(Float32, 3),))
+        state = opt_state.w.state
+        F = Float32[1f-5 0 0; 0.5 1f-5 0; 0.3 0.7 1f-5]
+        state.q[2].data .= F
+        @test !isposdef(Symmetric(F * F'))                      # the plain Float32 construction would throw
+        @test isposdef(Symmetric(Float64.(F) * Float64.(F)'))   # but the covariance is a valid one
+        logpdf = NaturalOptimisers.Distributions.logpdf
+        q = getq(opt_state.w)
+        x = Float32[1f-6, 0.2, -0.3]
+        z = Float64.(F) \ (Float64.(x) - Float64.(mean(q)))
+        reference = -3 / 2 * log(2π) - sum(log, abs.(diag(Float64.(F)))) - sum(abs2, z) / 2
+        @test logpdf(q, x) ≈ reference rtol = 1e-4
+        # columns with a negative diagonal entry give the same covariance
+        state.q[2].data .= F * Diagonal([-1f0, 1, -1])
+        @test logpdf(getq(opt_state.w), x) ≈ reference rtol = 1e-4
+        # a scale that is not finite is reported
+        state.q[2].data[2, 1] = NaN32
+        @test_throws DomainError getq(opt_state.w)
+    end
 end
