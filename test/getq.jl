@@ -28,8 +28,8 @@ using LinearAlgebra
 
             q = getq(opt_state.w)
             n = prod(dims)
-            @test q isa (rule isa EVON || rule isa NaturalDescent{NaturalOptimisers.FullNormal} ?
-                         NaturalOptimisers.FullNormal : NaturalOptimisers.DiagNormal)
+            full = rule isa EVON || rule isa NaturalDescent{NaturalOptimisers.FullNormal}
+            @test q.Σ isa (full ? NaturalOptimisers.PDMats.PDMat : NaturalOptimisers.PDMats.PDiagMat)   # not `FullNormal`, which is Float64 only
             @test eltype(mean(q)) == T
 
             # Zero noise draws the mean, unit vectors as noise draw the columns of F, with Σ = F Fᵀ.
@@ -48,6 +48,25 @@ using LinearAlgebra
 
     @testset "Leaves without a posterior" begin
         @test_throws MethodError getq(Optimisers.setup(Optimisers.Adam(), zeros(2)))
+    end
+
+    @testset "EVON with a wide spread of variances" begin
+        # Σ = Q diag(V) Qᵀ is positive definite, but F Fᵀ is numerically indefinite in Float32: `getq` must not factorise it.
+        rule = EVON(0.1f0; precond_freq=1)
+        opt_state = Optimisers.setup(rule, (w=zeros(Float32, 4, 4),))
+        state = opt_state.w.state
+        rng = MersenneTwister(1)
+        _, _, QL, QR = state.precond
+        QL .= Matrix(qr(randn(rng, Float32, 4, 4)).Q)
+        QR .= Matrix(qr(randn(rng, Float32, 4, 4)).Q)
+        state.q[2] .= reshape(Float32.(exp10.(range(0, 10, length=16)) .- 1), 4, 4)   # V = 1/(H + δ) spans 1e10
+        V = vec(1 ./ (state.q[2] .+ rule.delta))
+        F = Float64.(kron(QR, QL) .* transpose(sqrt.(V)))
+        q = getq(opt_state.w)
+        x = randn(rng, Float32, 16)
+        D = NaturalOptimisers.Distributions
+        reference = D.logpdf(D.MvNormal(zeros(16), Symmetric(F * F')), Float64.(x))
+        @test D.logpdf(q, x) ≈ reference rtol = 1e-4
     end
 
     @testset "A posterior that is narrow in some directions" begin

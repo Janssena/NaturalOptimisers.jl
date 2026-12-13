@@ -283,7 +283,11 @@ function getq(o::EVON, state)
     _, _, QL, QR = state.precond
     V = @. 1 / (o.zeta * (H + o.delta))
     F = kron(QR, QL) .* transpose(sqrt.(vec(V))) # Σ = F Fᵀ (Eq. 8)
-    return MvNormal(copy(vec(M)), Symmetric(F * F'))
+    # Σ = RᵀR from a QR of Fᵀ. Factorising `F Fᵀ` instead squares the condition number and is
+    # numerically indefinite when V spans many orders of magnitude, although Σ is positive definite.
+    R = Matrix(qr(transpose(F)).R)
+    R .*= ifelse.(diag(R) .< 0, -1, 1) # flipping a row's sign keeps Σ and makes the diagonal positive
+    return MvNormal(copy(vec(M)), PDMats.PDMat(Symmetric(F * F'), Cholesky(R, 'U', 0)))
 end
 
 """
